@@ -18,7 +18,7 @@ DB_CONNECTION = ('host=localhost port=5433 dbname=sementic_search user=postgres 
 def ingest_directory(directory):
     paths = Path(directory).glob("*.txt")
     print(paths)
-    for path in paths:
+    for path in p
         ingest_document(path)
 def ingest_document(file_path):
     with open(file_path, 'r', encoding="utf-8") as file:

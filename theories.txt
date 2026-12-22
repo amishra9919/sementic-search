@@ -1,35 +1,16 @@
-1. Beheind the scenes on Creating the table.
-
-A B-tree (Balanced Tree) is the default index structure used by most SQL databases
- (such as PostgreSQL, MySQL InnoDB, SQLite, and SQL Server) 
- to make data retrieval much faster.
-
-Think of it as a sorted, balanced tree that allows the database to 
-quickly locate rows without scanning the entire table.
-
-sementic_search=# \d
-              List of relations
- Schema |       Name       |   Type   | Owner 
---------+------------------+----------+-------
- public | documents        | table    | arpit
- public | documents_id_seq | sequence | arpit
-(2 rows)
-
-
-2. The VECTOR datatype vs the Other datatype in PostgreSQL
-
-PostgreSQL have 
-INTEGER, TEXT, FLOAT, BOOLEAN, JSONB as datatype 
-
-Vector datatype is VECTOR
-
-3. Defining the Vector datatype Column vs Other datatype Colunm
+1. Defining the Vector datatype Column vs Other datatype Colunm
 
 content TEXT; --> would tell PostgreSQL tell this column contains text.
 
 embedding vector(384); --> would tell PostgreSQL this column contains a vector with exactly 384 dimensions.
+//IMP: here 384 is determined by modal.. modal x generate y numbers so define y valued vector
 
-4. Cosine similarity VS Cosine distance 
+// here in creating the embedding vector first need to check wheather the embedding extension already exist or not
+// CREATE EXTENSION IF NOT EXISTS vector; 
+
+2. Cosine similarity VS Cosine distance 
+
+Cosine similarity measures how SIMILAR two vectors are, whereas cosine distance measures how DIFFERENT they are.
 
 Cosine similarity              Cosine distance
 
@@ -39,7 +20,7 @@ ptr:
 a. Cosine similarity = 1 - Cosine distance
 b. cos(0) == Cosine similarity     
 
-5. Pgvector's Cosine distance operator (<=>):
+3. Pgvector's Cosine distance operator (<=>):
 
 compare two vector using cosine similarity in pgvector --> SELECT '[1,0,0]'::vector <=> '[1,0,0]'::vector;
 examples: SELECT '[1,0,0]'::vector <=> '[-1,0,0]'::vector; 
@@ -52,29 +33,14 @@ examples: SELECT '[1,0,0]'::vector <=> '[-1,0,0]'::vector;
             cosine similarity = -1
             cosine distance = 1 - cosine similarity (even logically the dist looks like 2 units)
 
-6. Creating embedding column
 
-    ALTER TABLE documents
-    ADD COLUMN embedding vector(384);
-
-    *IMP: here 384 is determined by modal.. modal x generate y numbers so define y valued vector
-
-
-7. psycopg and vector datatype:
-
-    Python                              PostgreSQL
----------------------------------------------------------------
-    pgvector Python package             pgvector extension
-        │                                  │
-        │      psycopg connection          │
-        └─────────────────────────────────►│
-                                           │
-                                        vector(384)
+4. psycopg and vector datatype:
+//creates connection btwn python appl'n with the postgres dB
 
 - vector is not a built‑in PostgreSQL type like integer or text. 
 - psycopg already understands things like: int, str, float but psycopg doesn’t know about vector by default so it is custom PostgreSQL type 
 
-8. INDEX (HNSW v ivfflat):
+5. INDEX (HNSW v ivfflat):
 
 Creating HNSW index :
 
@@ -109,12 +75,6 @@ PostgreSQL generally cannot use that HNSW index for the cosine-distance query if
 
     distance(A, B)
 
-    If we selected:
-
-    vector_cosine_ops
-
-    then those neighbor/search decisions use cosine-distance semantics.
-
 c. Other operations for operator index 
 
     (operator class)    Method 
@@ -135,19 +95,19 @@ IVFFlat: IVFFlat organizes vectors into groups.
     WITH (lists = 100);
 
         Vector indexes
-    ├── HNSW       ← Very Fast, More memory + slower build, index the vector
+    ├── HNSW       ← Very Fast, More memory + slower build, index the vector, used where dataset is frequently updated
     └── IVFFlat    ← Lighter/easier as it creates indexes on groups vector into cluster
 
     Text-search indexes
     └── GIN        ← separate; useful for PostgreSQL full-text search
 
 
-8. GIN index : GIN index works like INVERTED INDEX 
+6. GIN index : GIN index works like INVERTED INDEX 
 
 CREATE INDEX document_search_vector_idx ON documents
 USING GIN (search_vector);
 
-9. Does PostgreSQL actually use our HNSW index?
+7. Does PostgreSQL actually use our HNSW index?
 
     -->PostgreSQL's query planner chooses an execution plan based on estimated cost.
     -->Uses the HNSW in Vector search 
@@ -178,7 +138,7 @@ USING GIN (search_vector);
 
         EXPLAIN command -->  check which option how it executed .. 
 
-10.  cursor.execute("""
+8. cursor.execute("""
             EXPLAIN
             SELECT id, content FROM documents
             WHERE embedding IS NOT NULL;
@@ -193,7 +153,7 @@ USING GIN (search_vector);
         THE SECOND cursor.execute WILL REPLACE THE RESULTS 
         Note. If added EXPLAIN then it will explain the flow but dont actually update in db
 
-11. keyword search (tsvector) :
+9. keyword search (tsvector) :
 
         Raw text
             |
@@ -209,7 +169,7 @@ USING GIN (search_vector);
             v
         tsvector
 
-12. ts_rank vs BM25:
+10. ts_rank vs BM25:
 
     a. ts_rank gives a document proportionally better on repeting words 
     b. it dosent focus on the importance  
@@ -256,7 +216,7 @@ USING GIN (search_vector);
 
         That's where ts_rank comes in.
 
-13. BM25 v GIN Index
+11. BM25 v GIN Index
 
     1. How do I find documents containing a term?
                     ↓
@@ -274,7 +234,7 @@ USING GIN (search_vector);
 
     BM25 is a ranking function.
 
-14. BM25 is corpus-dependent. (MAIN DISTINCTION )
+12. BM25 is corpus-dependent. (MAIN DISTINCTION)
 
         Suppose our documents are:
 
@@ -283,9 +243,9 @@ USING GIN (search_vector);
         D3: PostgreSQL relational database
         D4: Dogs and cats
 
-        Across this corpus: PostgreSQL appears frequently.
+        Across this corpus: 'PostgreSQL' appears frequently.
 
-        But: indexing appears rarely.
+        But: 'indexing' appears rarely.
 
         Therefore "indexing" can carry more discriminative information.
 
@@ -299,15 +259,8 @@ USING GIN (search_vector);
         An embedding for: "PostgreSQL database indexing" is produced by the embedding model based on that text/model. 
         It doesn't need to inspect every other document in your database before producing the vector.
 
-15. RRF 
+13. RRF 
     RRF CARES ABOUT RANK INSTEAD OF NUMBERS
-    higher is better
-
-    and the other means:
-
-    lower is better
-
-    RRF won't directly compare these numbers.
 
     It only cares about:
 
@@ -315,46 +268,45 @@ USING GIN (search_vector);
     Rank 2
     Rank 3
 
-16. Cross encoder Reranking or Retrieval algorithm:
-    cross-encoder is Reranking algorithm rest vector search, bm25 are retrieval algorithm
+14. Cross encoder Reranking or Retrieval algorithm:
+    cross-encoder is Reranking algorithm... rest vector search, bm25 are retrieval algorithm
 
-17. Where ever you see the np array .. remember to convert into float
-18. Cross Encoder needConsider two candidate documents:
+15. Where ever you see the np array .. remember to convert into float
+16. Cross Encoder need...
+    Consider these two candidate documents:
 
     Query:
     "Windows are simpler than Mac"
 
     Candidate A:
-
     "Windows computers are generally easier to configure than Apple computers."
 
     Candidate B:
     "Windows and Mac are popular operating systems."
 
-    Vector search might put both reasonably close.
-
+    Vector search might put both reasonably close &
     BM25 might strongly like B because it contains exact terms: Windows, Mac
 
     RRF combines those signals.
 
     But none of those stages deeply evaluates:
 
-    How relevant is this complete document to this complete query when considered together??
+    How relevant is this 'complete document to this complete query' when considered together??
 
-19. Why cross-encoder is done at at user quer time and bi-encode is done before? 
+17. Why cross-encoder is done at user query time and bi-encode is done before? 
     cuz bi-encoder is computed once and stored in db but can do same with cross encoder as we need to fuse query and doc together
 
-20. Why Not Skip RRF? 
+18. Why Not Skip RRF? 
     IF WE SKIP RRF ? 
         a. cross encoder modal is costly for large candidates
         b. latency will increase
         c. if skip some candidates there will be accuracy issue as some potential candidates might be missed
     
-21. Why Chunking is Required? 
+19. Why Chunking is Required? 
     a. large corpous dataset is encoded into single vector .. which dont carry all the information
     b. also there's input token limit on the embedding model as we cannot pass the arbitary entire doc into embedding model
 
-22. Why not more chunk overlap like 80%
+20. Why not more chunk overlap like 80%
     more chunks
         ↓
     more embeddings
@@ -369,7 +321,7 @@ USING GIN (search_vector);
         ↓
     more duplicate search results
     
-23. CREATE NEW TABLE AND ITS CHILD CHUNK TABLE
+21. CREATE NEW TABLE AND ITS CHILD CHUNK TABLE
     a. PARENT TABLE
         CREATE TABLE documents (
             id BIGSERIAL PRIMARY KEY,
@@ -395,7 +347,7 @@ USING GIN (search_vector);
             UNIQUE(document_id, chunk_index)
         );
 
-24. IDEMPOTENT:
+22. IDEMPOTENT:
     1. create a content_hash col.. this will be for python to check if hash exist then dont do ingestion or whatever simple.
         ALTER TABLE documents
         ADD COLUMN content_hash TEXT;
@@ -407,7 +359,7 @@ USING GIN (search_vector);
     3. OR ELSE instead of creating the column 'content_hash' then creating the UNIQUE INDEX we can directly 
         ADD COLUMN content_hash TEXT UNIQUE; --> here it create b-tree index 
 
-25. PARADE db => ParadeDB is a company/open-source project building search capabilities around PostgreSQL. 
+23. PARADE db => ParadeDB is a company/open-source project building search capabilities around PostgreSQL. 
     it has pg_search extension made by PARADE db which provides "paradedb" index access method 
 
 26. WORKFLOW of LEXICAL SEARCH 
