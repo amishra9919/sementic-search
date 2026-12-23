@@ -1,18 +1,16 @@
-import time
-from lexical_search import lexical_search
-from vector_search import vector_search
+import psycopg
+from pgvector.psycopg import register_vector
+from sentence_transformers import SentenceTransformer
 
-query = "How can I make vector retrieval faster?"
+modal = SentenceTransformer('all-MiniLM-L6-v2')
+query = 'Dogs are popular'
+query_embedding = modal.encode(query)
 
-start = time.perf_counter()
-lexical_search(query, top_k=5)
-lexical_time = time.perf_counter() - start
-
-start = time.perf_counter()
-vector_search(query, top_k=5)
-vector_time = time.perf_counter() - start
-
-
-
-print("lexical time: ", lexical_time)
-print("vector time: ", vector_time)
+with psycopg.connect('host=localhost port=5432 dbname=sementic_search user=arpit') as conn:
+    register_vector(conn)
+    with conn.cursor() as cursor:
+        cursor.execute("""SELECT id, content, embedding<=>%s AS score FROM dummy
+            WHERE embedding IS NOT NULL
+            ORDER BY score;""", (query_embedding, ))
+        row = cursor.fetchall()
+        print(row)

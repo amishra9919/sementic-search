@@ -1,3 +1,5 @@
+#Creating embedding and storing in table 
+
 import psycopg
 from pgvector.psycopg import register_vector
 from sentence_transformers import SentenceTransformer
@@ -7,6 +9,7 @@ model = SentenceTransformer('all-MiniLM-L6-v2')
 with psycopg.connect("dbname=sementic_search user=arpit") as conn:
     register_vector(conn) 
     ##we cannot send embedding to the db without register 
+    ##It configures your Python Psycopg connection to understand PostgreSQL's VECTOR data type
 
     with conn.cursor() as cursor:
         cursor.execute("""SELECT id, content from documents;""")
@@ -29,10 +32,8 @@ with psycopg.connect("dbname=sementic_search user=arpit") as conn:
 
             Then the loop repeats for document 2.
     """
-
-
 #-----------------------------------------------------------------------------
-#Creating embedding and storing in table 
+#match the query => vector search
 model = SentenceTransformer('all-MiniLM-L6-v2')
 
 query = 'database'

@@ -1,6 +1,8 @@
 1. create docker container ? 
-    dockeer run image_name
-
+    docker run image_name 
+    //image_name should exist i.e image should exist 
+    //but never create docker container like this since it will give the random name to that created docker container
+    //so correct command can be used --> docker run --name arpit ubuntu:latest
 
 2. check the docker images:
     docker images
@@ -68,7 +70,8 @@
 1.Create Container:
 
 'docker volume ls' ==> delete everyting inside this 
-then execute ' docker run -d --name sementic-search-db -e POSTGRES_USER=postgres -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=sementic_search -p 5433:5432 -v sementic_search_data:/var/lib/postgresql paradedb/paradedb:latest '
+then create container with the configurations 
+execute 'docker run -d --name sementic-search-db -e POSTGRES_USER=postgres -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=sementic_search -p 5433:5432 -v sementic_search_data:/var/lib/postgresql paradedb/paradedb:latest '
 
 2. 
 

@@ -2,7 +2,7 @@ import psycopg
 
 """ 
 Created a db already (what? CREATED A DB) in PostgreSQL with name 'sementic_search'.
-So, sementic_search=# what ? it is a db
+So, sementic_search=# what ?... it is a db
 
 How it is created ? (below)
 
@@ -52,7 +52,7 @@ cursor.execute("SELECT id, content FROM documents;")
 
 # result = cursor.fetchone() # takes the first row returned by PostgreSQL.
 
-result = cursor.fetchall()
+result = cursor.fetchall() #fetches all row in the 1-d list and each row (items of those list) are tuples
 
 print('result', result)
 
