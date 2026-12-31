@@ -11,9 +11,9 @@ with pool.connection() as conn:
     register_vector(conn)
     with conn.cursor() as cursor:
         cursor.execute("""
-            SELECT id, document_id, chunk_index, content, embedding<=>%s as rank FROM chunks
-            WHERE embedding IS NOT NULL
-            ORDER BY rank;""", (query_embedding, ))
+            SELECT c.id, c.document_id, c.content, embedding<=>%s as distance FROM chunks_2 as c
+            WHERE c.embedding IS NOT NULL
+            ORDER BY distance;""", (query_embedding, ))
 
         result = cursor.fetchall()
 

@@ -1,33 +1,54 @@
+import os
 import psycopg
 import hashlib
+from pathlib import Path
+from database import pool
 from chunks import chunk_text
 from pgvector.psycopg import register_vector
 from sentence_transformers import SentenceTransformer
-modal = SentenceTransformer("all-MiniLM-L6-v2")
+model = SentenceTransformer('all-MiniLM-L6-v2')
 
-DB_CONNECTION = ('host=localhost port=5432 dbname=sementic_search_2_local user=arpit password=postgres')
+def ingest_directory(directory):
+    paths = Path(directory).glob("*.txt")
+    for path in paths:
+        ingest_document(path)
 
-with open('../../data/sample_document.txt', 'r', encoding="utf-8") as file:
-    text = file.read()
-    content_hash = hashlib.sha256(text.encode("utf-8")).hexdigest()
-    with psycopg.connect(DB_CONNECTION) as conn:
-        register_vector(conn)
-        with conn.cursor() as cursor:
-            cursor.execute("""
-                INSERT INTO documents(title, source, content_hash)
-                VALUES(%s, %s, %s)
-                ON CONFLICT(content_hash) DO NOTHING
-                RETURNING id;""", ('PostgreSQL Search Guide', 'sample_document.txt', content_hash))
-            result = cursor.fetchone()
-            
-            if result is None:
-                print("Skipping the existing document")
-            
-            chunks = chunk_text(text, chunk_size=50, overlap = 20)
-            embeddings = modal.encode(chunks, batch_size=32)
-            document_id = result[0]
-            for index, (chunk, embedding) in enumerate(zip(chunks, embeddings)):
+def ingest_document(path):
+    with open(path, 'r', encoding="utf-8") as file:
+        text = file.read()
+        title = os.path.basename(path)
+        source = str(path).replace("../../", "")
+        chunk_texts = chunk_text(text, chunk_size=100, overlap=20)
+        content_hash = hashlib.sha256(text.encode("utf-8")).hexdigest()
+        embeddings = model.encode(chunk_texts, batch_size=32)
+
+        with pool.connection() as conn:
+            register_vector(conn)
+            with conn.cursor() as cursor:
                 cursor.execute("""
-                    INSERT INTO chunks(document_id, chunk_index, content, embedding)
-                    VALUES(%s, %s, %s, %s)""", (document_id, index, chunk, embedding))
-            print("inserted :check:")
+                    INSERT INTO documents_2(title, source, content_hash)
+                    VALUES(%s, %s, %s)
+                    ON CONFLICT(content_hash) DO NOTHING
+                    RETURNING id;""", (title, source, content_hash))
+
+                result = cursor.fetchone()
+                document_id = result[0]
+                if result is None:
+                    print(
+                        f"Skipping existing document: "
+                        f"{path}"
+                    )
+                    return
+                embeddings = model.encode(chunk_texts, batch_size=32)
+                for chunk_index, (content, embeddings) in enumerate(zip(chunk_texts, embeddings)):
+                    cursor.execute("""
+                        INSERT INTO chunks_2(document_id, chunk_index, content, embedding)
+                        VALUES(%s, %s, %s, %s);""", (document_id, chunk_index, content, embeddings))
+
+            print(
+            f"Inserted into document {document_id} "
+            f"With {len(content)} chunks")
+                
+
+ingest_directory('../../evaluation/corpus')
+
